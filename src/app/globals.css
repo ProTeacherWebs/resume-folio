@@ -3,17 +3,91 @@
 :root {
   --rf-desk: #f4f3ef;
   --rf-surface: #ffffff;
-  --rf-subtle: #eae8e1;
+  --rf-subtle: #edece6;
   --rf-ink: #18181b;
   --rf-muted: #52525b;
+  --rf-faint: #71717a;
   --rf-border: #e4e2da;
+  --rf-border-strong: #d4d1c7;
   --rf-accent: #1d4ed8;
   --rf-accent-hover: #1e40af;
+  --rf-accent-soft: #eff4ff;
+  --rf-success: #15803d;
+  --rf-success-soft: #ecfdf3;
+  --rf-warn: #b45309;
+  --rf-warn-soft: #fef7ec;
+  --rf-danger: #dc2626;
+  --rf-danger-soft: #fef2f2;
+}
+
+html,
+body {
+  overflow-x: hidden;
 }
 
 body {
   background-color: var(--rf-desk);
   color: var(--rf-ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-golos), system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.rf-font-sans {
+  font-family: var(--font-pt-sans), var(--font-golos), sans-serif;
+}
+
+.rf-font-serif {
+  font-family: var(--font-pt-serif), Georgia, serif;
+}
+
+.rf-font-manrope {
+  font-family: var(--font-manrope), var(--font-golos), sans-serif;
+}
+
+.rf-font-mono {
+  font-family: var(--font-ibm-mono), monospace;
+}
+
+.rf-text-safe {
+  word-break: normal;
+  hyphens: none;
+  overflow-wrap: break-word;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .rf-vacancy-mark {
+    background-color: transparent !important;
+    border-bottom: none !important;
+    color: inherit !important;
+    padding: 0 !important;
+  }
+
+  .rf-a4-page {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .rf-a4-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
 }
