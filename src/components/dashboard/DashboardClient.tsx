@@ -3,13 +3,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  FileArrowUp,
   FilePlus,
   MagnifyingGlass,
   Sparkle,
   WarningCircle,
 } from "@phosphor-icons/react";
 import type { ResumeProject } from "@/types/resume";
-import { createNewProject } from "@/lib/resume/defaults";
+import {
+  createDefaultPortfolioConfig,
+  createNewProject,
+} from "@/lib/resume/defaults";
 import {
   createSnapshot,
   createVacancyVariant,
@@ -23,6 +27,7 @@ import {
   setActiveVariant,
 } from "@/lib/storage/client-db";
 import { TopNav } from "@/components/layout/TopNav";
+import { ImportModal } from "./ImportModal";
 import { ProjectCard } from "./ProjectCard";
 import { VersionHistoryDrawer } from "./VersionHistoryDrawer";
 
@@ -35,6 +40,7 @@ export function DashboardClient() {
   const [search, setSearch] = useState("");
   const [sortMode, setSortMode] = useState<SortMode>("updated_desc");
   const [deleteTarget, setDeleteTarget] = useState<ResumeProject | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
   const [drawerState, setDrawerState] = useState<{
     projectId: string;
     tab: "variants" | "snapshots";
@@ -179,8 +185,17 @@ export function DashboardClient() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              onClick={() => setImportOpen(true)}
+              data-testid="btn-dashboard-import"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--rf-border-strong)] bg-[var(--rf-surface)] px-3 py-1.5 text-xs font-medium text-[var(--rf-ink)] transition-colors hover:bg-[var(--rf-subtle)]"
+            >
+              <FileArrowUp size={15} />
+              <span className="hidden sm:inline">Импорт PDF / DOCX</span>
+            </button>
+            <button
+              type="button"
               onClick={() => void handleCreateProject(true)}
-              className="hidden items-center gap-1.5 rounded-lg border border-[var(--rf-border-strong)] bg-[var(--rf-surface)] px-3 py-1.5 text-xs font-medium text-[var(--rf-ink)] transition-colors hover:bg-[var(--rf-subtle)] sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-lg border border-[var(--rf-border-strong)] bg-[var(--rf-surface)] px-3 py-1.5 text-xs font-medium text-[var(--rf-ink)] transition-colors hover:bg-[var(--rf-subtle)] md:inline-flex"
             >
               <Sparkle size={15} />
               Из демо-примера
@@ -343,6 +358,29 @@ export function DashboardClient() {
           onDeleteVariant={handleDeleteVariant}
           onCreateSnapshot={handleCreateSnapshot}
           onRestoreSnapshot={handleRestoreSnapshot}
+        />
+      ) : null}
+
+      {importOpen ? (
+        <ImportModal
+          confirmLabel="Создать проект из файла"
+          onClose={() => setImportOpen(false)}
+          onConfirm={async (importedData, fileName) => {
+            const title =
+              importedData.personal.fullName.trim() ||
+              fileName.replace(/\.(pdf|docx)$/i, "");
+            const created = createNewProject({
+              title: `Резюме — ${title}`,
+              withDemo: false,
+            });
+            created.variants[0].data = importedData;
+            created.snapshots[0].data = importedData;
+            created.portfolio = createDefaultPortfolioConfig(importedData);
+            await saveProject(created);
+            setProjects((prev) => [created, ...prev]);
+            setImportOpen(false);
+            router.push(`/editor/${created.id}`);
+          }}
         />
       ) : null}
 

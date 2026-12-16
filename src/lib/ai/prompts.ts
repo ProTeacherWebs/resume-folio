@@ -175,3 +175,73 @@ ${JSON.stringify(skillEntries, null, 2)}`;
 
   return { systemPrompt, userPrompt };
 }
+
+export function buildResumeImportPrompts(rawText: string): {
+  systemPrompt: string;
+  userPrompt: string;
+} {
+  const systemPrompt = `${ANTI_HALLUCINATION_RULES}
+Ты — парсер резюме. Извлеки структурированные данные из исходного текста резюме.
+Если каких-то полей нет в тексте, оставляй пустые строки "" или пустые массивы [].
+Не добавляй контакты, опыт или навыки, которых нет в исходном тексте.
+
+Верни строго JSON по структуре:
+{
+  "personal": {
+    "fullName": "ФИО",
+    "targetRole": "Желаемая должность",
+    "city": "Город",
+    "relocationReady": false,
+    "remoteReady": false,
+    "email": "",
+    "phone": "",
+    "website": "",
+    "telegram": "",
+    "github": "",
+    "linkedin": "",
+    "extraLinks": [{ "label": "", "url": "" }]
+  },
+  "summary": "Краткое профессиональное описание",
+  "experience": [
+    {
+      "company": "",
+      "role": "",
+      "location": "",
+      "startDate": "",
+      "endDate": "",
+      "isCurrent": false,
+      "description": "",
+      "highlights": ["обязанность или достижение"]
+    }
+  ],
+  "education": [
+    {
+      "institution": "",
+      "degree": "",
+      "field": "",
+      "startDate": "",
+      "endDate": "",
+      "details": ""
+    }
+  ],
+  "courses": [{ "title": "", "provider": "", "year": "" }],
+  "certificates": [{ "title": "", "issuer": "", "date": "", "credentialId": "" }],
+  "skillGroups": [{ "category": "Ключевые навыки", "items": ["навык"] }],
+  "languages": [{ "name": "", "level": "" }],
+  "projects": [
+    {
+      "title": "",
+      "role": "",
+      "period": "",
+      "stack": [],
+      "description": "",
+      "outcome": "",
+      "url": ""
+    }
+  ],
+  "recommendations": [{ "author": "", "position": "", "text": "" }]
+}`;
+
+  const userPrompt = `Исходный текст резюме для разбора:\n\n${rawText.slice(0, 14000)}`;
+  return { systemPrompt, userPrompt };
+}

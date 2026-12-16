@@ -50,10 +50,10 @@
 ---
 
 ## Этап 6. Импорт резюме (PDF/DOCX), векторный PDF-экспорт (5 шаблонов) и редактируемый DOCX
-- [ ] **6.1** Реализовать `src/lib/import/document-parser.ts` и `POST /api/import/resume` (PDF/DOCX → извлечение текста → AI-структурирование в `ResumeData` без выдумывания данных) + модальное окно импорта на дашборде и в редакторе (`ImportModal.tsx`).
-- [ ] **6.2** Реализовать векторный PDF-экспорт (`src/lib/export/pdf-exporter.ts` + `POST /api/export/pdf`) на `pdf-lib` + `@pdf-lib/fontkit` со встроенными кириллическими шрифтами, встроенным фото, выделяемым текстом, многостраничностью и точным layout-рендерингом каждого из 5 шаблонов (`classic`, `minimal`, `corporate`, `creative`, `tech`).
-- [ ] **6.3** Реализовать экспорт в редактируемый DOCX (`src/lib/export/docx-exporter.ts` + `POST /api/export/docx`) через `docx` с поддержкой кириллицы, колонок/таблиц под шаблон, встроенного фото и многостраничности A4.
-- [ ] **6.4** Подключить кнопки скачивания PDF, DOCX и печати `@media print` в `EditorToolbar.tsx` и на карточках дашборда; проверить `lint`, `tsc`, `build` и зафиксировать этап в GitHub.
+- [x] **6.1** Реализовать `src/lib/import/document-parser.ts` и `POST /api/import/resume` (PDF/DOCX → извлечение текста → AI-структурирование в `ResumeData` без выдумывания данных) + модальное окно импорта на дашборде и в редакторе (`ImportModal.tsx`).
+- [x] **6.2** Реализовать векторный PDF-экспорт (`src/lib/export/pdf-exporter.ts` + `POST /api/export/pdf`) на `pdf-lib` + `@pdf-lib/fontkit` со встроенными кириллическими шрифтами, встроенным фото, выделяемым текстом, многостраничностью и точным layout-рендерингом каждого из 5 шаблонов (`classic`, `minimal`, `corporate`, `creative`, `tech`).
+- [x] **6.3** Реализовать экспорт в редактируемый DOCX (`src/lib/export/docx-exporter.ts` + `POST /api/export/docx`) через `docx` с поддержкой кириллицы, колонок/таблиц под шаблон, встроенного фото и многостраничности A4.
+- [x] **6.4** Подключить кнопки скачивания PDF, DOCX и печати `@media print` в `EditorToolbar.tsx` и на карточках дашборда; проверить `lint`, `tsc`, `build` и зафиксировать этап в GitHub.
 
 ---
 

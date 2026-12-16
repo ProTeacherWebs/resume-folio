@@ -43,11 +43,13 @@ import {
   setPreferredProvider,
 } from "@/lib/storage/client-db";
 import { TopNav } from "@/components/layout/TopNav";
+import { ImportModal } from "@/components/dashboard/ImportModal";
 import { VersionHistoryDrawer } from "@/components/dashboard/VersionHistoryDrawer";
 import { A4SheetStack } from "@/components/a4/A4SheetStack";
 import { AiAssistantPanel } from "@/components/ai/AiAssistantPanel";
 import { AiDiffModal } from "@/components/ai/AiDiffModal";
 import { VacancyMatchPanel } from "@/components/ai/VacancyMatchPanel";
+import { downloadResumeFile } from "@/lib/export/client-download";
 import { StepWizardForm } from "./StepWizardForm";
 import { DesignPanel } from "./DesignPanel";
 import { EditorToolbar } from "./EditorToolbar";
@@ -66,6 +68,9 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   >("data");
   const [mobileView, setMobileView] = useState<"editor" | "preview">("editor");
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [exportBusy, setExportBusy] = useState<"pdf" | "docx" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const [provider, setProvider] = useState<AiProviderChoice>("auto");
   const [lastTelemetry, setLastTelemetry] = useState<ProviderTelemetry | null>(
@@ -322,6 +327,26 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   const activeHighlights =
     activeVariant.vacancyContext?.matchResult?.highlights ?? [];
 
+  async function handleExport(format: "pdf" | "docx") {
+    if (!project || !history) return;
+    setExportBusy(format);
+    setExportError(null);
+    try {
+      await downloadResumeFile(
+        format,
+        history.present.data,
+        history.present.design,
+        project.title
+      );
+    } catch (err) {
+      setExportError(
+        err instanceof Error ? err.message : "Ошибка при экспорте файла"
+      );
+    } finally {
+      setExportBusy(null);
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col bg-[var(--rf-desk)]">
       <TopNav
@@ -337,6 +362,7 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             saveStatus={saveStatus}
             provider={provider}
             lastTelemetry={lastTelemetry}
+            exportBusy={exportBusy}
             onChangeProvider={(next) => {
               setProvider(next);
               void setPreferredProvider(next);
@@ -349,9 +375,18 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
               );
             }}
             onOpenVersions={() => setDrawerOpen(true)}
+            onOpenImport={() => setImportOpen(true)}
+            onExportPdf={() => void handleExport("pdf")}
+            onExportDocx={() => void handleExport("docx")}
           />
         }
       />
+
+      {exportError ? (
+        <div className="no-print border-b border-red-200 bg-[var(--rf-danger-soft)] px-4 py-2 text-xs text-[var(--rf-danger)]">
+          {exportError}
+        </div>
+      ) : null}
 
       <div className="no-print grid grid-cols-2 border-b border-[var(--rf-border)] bg-[var(--rf-surface)] p-1.5 lg:hidden">
         <button
@@ -515,6 +550,29 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             );
             applyPresentState(nextData, history.present.design);
             setPendingDiffModal(null);
+          }}
+        />
+      ) : null}
+
+      {importOpen ? (
+        <ImportModal
+          provider={provider}
+          confirmLabel="Заменить поля текущей версии"
+          onClose={() => setImportOpen(false)}
+          onConfirm={(importedData) => {
+            applyPresentState(
+              {
+                ...importedData,
+                personal: {
+                  ...importedData.personal,
+                  photoDataUrl:
+                    history.present.data.personal.photoDataUrl ??
+                    importedData.personal.photoDataUrl,
+                },
+              },
+              history.present.design
+            );
+            setImportOpen(false);
           }}
         />
       ) : null}

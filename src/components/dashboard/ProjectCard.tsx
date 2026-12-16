@@ -6,6 +6,7 @@ import {
   Check,
   ClockCounterClockwise,
   Copy,
+  FilePdf,
   FileText,
   GitBranch,
   Globe,
@@ -15,6 +16,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import type { ResumeProject } from "@/types/resume";
+import { downloadResumeFile } from "@/lib/export/client-download";
 import { MiniA4Preview } from "./MiniA4Preview";
 
 interface ProjectCardProps {
@@ -217,6 +219,22 @@ export function ProjectCard({
           </div>
 
           <div className="flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() =>
+                void downloadResumeFile(
+                  "pdf",
+                  activeVariant.data,
+                  activeVariant.design,
+                  project.title
+                )
+              }
+              title="Скачать векторный PDF"
+              aria-label={`Скачать PDF ${project.title}`}
+              className="rounded-md p-1.5 text-[var(--rf-muted)] transition-colors hover:bg-[var(--rf-subtle)] hover:text-red-600"
+            >
+              <FilePdf size={15} />
+            </button>
             <button
               type="button"
               onClick={() => onOpenDrawer(project, "snapshots")}
