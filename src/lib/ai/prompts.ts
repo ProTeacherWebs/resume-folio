@@ -102,3 +102,76 @@ ${serializedFields}`;
 
   return { systemPrompt, userPrompt };
 }
+
+export function buildVacancyPrompts(opts: {
+  mode: "analyze" | "adapt";
+  resumeData: ResumeData;
+  jobTitle?: string;
+  jobDescription: string;
+}): { systemPrompt: string; userPrompt: string } {
+  const fields = serializeEditableFields(opts.resumeData);
+  const skillEntries = opts.resumeData.skillGroups.map((g, idx) => ({
+    path: `skillGroups[${idx}].items`,
+    category: g.category,
+    items: g.items,
+  }));
+
+  const adaptSection =
+    opts.mode === "adapt"
+      ? `Также заполни массив "suggestedDiffs" — предложи точечные улучшения формулировок для существующих полей из списка (используя точные ключи path), чтобы резюме точнее отвечало формулировкам вакансии БЕЗ выдумывания отсутствующих технологий и опыта.`
+      : `Поле "suggestedDiffs" оставь пустым массивом [].`;
+
+  const systemPrompt = `${ANTI_HALLUCINATION_RULES}
+Ты — ATS-аналитик и карьерный эксперт. Сравни резюме кандидата с описанием вакансии.
+Оцени процент совпадения от 0 до 100, выяви совпавшие и недостающие требования, сформируй ATS-рекомендации и укажи точные фразы в резюме для визуальной подсветки на листе A4.
+${adaptSection}
+
+Формат ответа строго JSON:
+{
+  "jobTitle": "Название целевой должности из вакансии",
+  "matchPercentage": 0..100,
+  "breakdown": {
+    "skillsScore": 0..100,
+    "experienceScore": 0..100,
+    "toolsAndStackScore": 0..100,
+    "presentationScore": 0..100
+  },
+  "matchedRequirements": [
+    { "requirement": "требование вакансии", "evidenceInResume": "подтверждение из резюме" }
+  ],
+  "missingRequirements": [
+    { "skill": "недостающий навык или требование", "priority": "critical" | "important" | "nice-to-have", "explanation": "почему это важно для вакансии" }
+  ],
+  "atsRecommendations": ["конкретная ATS-рекомендация на русском"],
+  "highlights": [
+    {
+      "targetPath": "точный path поля (например summary, experience[0].highlights[0], skillGroups[0].items)",
+      "matchedPhrase": "точная подстрока из резюме (для skillGroups[i].items — точное название навыка)",
+      "requirementLabel": "какому требованию вакансии соответствует",
+      "strength": "exact" | "partial"
+    }
+  ],
+  "suggestedDiffs": [
+    {
+      "path": "точный_path_из_списка_редактируемых_полей",
+      "sectionLabel": "название_раздела",
+      "after": "адаптированный текст",
+      "reason": "пояснение для кандидата"
+    }
+  ]
+}`;
+
+  const userPrompt = `Режим: ${opts.mode === "adapt" ? "Анализ + адаптация формулировок" : "Только анализ соответствия"}
+Указанная должность: ${opts.jobTitle?.trim() || "определи из текста вакансии"}
+
+Описание вакансии:
+${opts.jobDescription.trim().slice(0, 10000)}
+
+Редактируемые текстовые поля резюме (с ключами path):
+${JSON.stringify(fields, null, 2)}
+
+Группы навыков резюме:
+${JSON.stringify(skillEntries, null, 2)}`;
+
+  return { systemPrompt, userPrompt };
+}

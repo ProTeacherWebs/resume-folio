@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Briefcase,
   Eye,
   Palette,
   PencilSimpleLine,
@@ -14,7 +15,12 @@ import type {
   AiProviderChoice,
   ProviderTelemetry,
 } from "@/types/ai";
-import type { ResumeData, ResumeDesign, ResumeProject } from "@/types/resume";
+import type {
+  ResumeData,
+  ResumeDesign,
+  ResumeProject,
+  VacancyContext,
+} from "@/types/resume";
 import { applyAiDiffChanges } from "@/lib/ai/diff-applier";
 import {
   canRedo,
@@ -41,6 +47,7 @@ import { VersionHistoryDrawer } from "@/components/dashboard/VersionHistoryDrawe
 import { A4SheetStack } from "@/components/a4/A4SheetStack";
 import { AiAssistantPanel } from "@/components/ai/AiAssistantPanel";
 import { AiDiffModal } from "@/components/ai/AiDiffModal";
+import { VacancyMatchPanel } from "@/components/ai/VacancyMatchPanel";
 import { StepWizardForm } from "./StepWizardForm";
 import { DesignPanel } from "./DesignPanel";
 import { EditorToolbar } from "./EditorToolbar";
@@ -54,7 +61,9 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   const [history, setHistory] = useState<HistoryStack | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving">("saved");
-  const [leftTab, setLeftTab] = useState<"data" | "design" | "ai">("data");
+  const [leftTab, setLeftTab] = useState<
+    "data" | "design" | "ai" | "vacancy"
+  >("data");
   const [mobileView, setMobileView] = useState<"editor" | "preview">("editor");
   const [drawerOpen, setDrawerOpen] = useState(false);
 
@@ -62,6 +71,7 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   const [lastTelemetry, setLastTelemetry] = useState<ProviderTelemetry | null>(
     null
   );
+  const [showHighlights, setShowHighlights] = useState(true);
   const [pendingDiffModal, setPendingDiffModal] = useState<{
     title: string;
     summaryNote: string;
@@ -110,22 +120,9 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
     };
   }, [projectId]);
 
-  const scheduleAutosave = useCallback(
-    (nextData: ResumeData, nextDesign: ResumeDesign) => {
-      const currentProj = projectRef.current;
-      if (!currentProj) return;
+  const persistProjectDebounced = useCallback(
+    (updatedProject: ResumeProject) => {
       setSaveStatus("saving");
-
-      const now = new Date().toISOString();
-      const updatedProject: ResumeProject = {
-        ...currentProj,
-        variants: currentProj.variants.map((v) =>
-          v.id === currentProj.activeVariantId
-            ? { ...v, data: nextData, design: nextDesign, updatedAt: now }
-            : v
-        ),
-        updatedAt: now,
-      };
       projectRef.current = updatedProject;
       setProject(updatedProject);
 
@@ -139,6 +136,25 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
       }, 500);
     },
     []
+  );
+
+  const scheduleAutosave = useCallback(
+    (nextData: ResumeData, nextDesign: ResumeDesign) => {
+      const currentProj = projectRef.current;
+      if (!currentProj) return;
+      const now = new Date().toISOString();
+      const updatedProject: ResumeProject = {
+        ...currentProj,
+        variants: currentProj.variants.map((v) =>
+          v.id === currentProj.activeVariantId
+            ? { ...v, data: nextData, design: nextDesign, updatedAt: now }
+            : v
+        ),
+        updatedAt: now,
+      };
+      persistProjectDebounced(updatedProject);
+    },
+    [persistProjectDebounced]
   );
 
   const applyPresentState = useCallback(
@@ -212,9 +228,8 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   function handleSaveCoverLetter(text: string) {
     const currentProj = projectRef.current;
     if (!currentProj) return;
-    setSaveStatus("saving");
     const now = new Date().toISOString();
-    const updatedProject: ResumeProject = {
+    persistProjectDebounced({
       ...currentProj,
       variants: currentProj.variants.map((v) =>
         v.id === currentProj.activeVariantId
@@ -222,18 +237,50 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
           : v
       ),
       updatedAt: now,
-    };
-    projectRef.current = updatedProject;
-    setProject(updatedProject);
+    });
+  }
 
-    if (saveTimerRef.current) {
-      clearTimeout(saveTimerRef.current);
+  function handleUpdateVacancyContext(nextCtx: VacancyContext) {
+    const currentProj = projectRef.current;
+    if (!currentProj) return;
+    if (nextCtx.matchResult?.highlights?.length) {
+      setShowHighlights(true);
     }
-    saveTimerRef.current = setTimeout(() => {
-      void saveProject(updatedProject).then(() => {
-        setSaveStatus("saved");
-      });
-    }, 500);
+    const now = new Date().toISOString();
+    persistProjectDebounced({
+      ...currentProj,
+      variants: currentProj.variants.map((v) =>
+        v.id === currentProj.activeVariantId
+          ? { ...v, vacancyContext: nextCtx, updatedAt: now }
+          : v
+      ),
+      updatedAt: now,
+    });
+  }
+
+  async function handleSaveAsNewVariant(
+    variantName: string,
+    ctx: VacancyContext
+  ) {
+    if (!project) return;
+    const created = await createVacancyVariant(
+      project.id,
+      variantName,
+      project.activeVariantId
+    );
+    if (!created) return;
+    const now = new Date().toISOString();
+    const withCtx: ResumeProject = {
+      ...created,
+      variants: created.variants.map((v) =>
+        v.id === created.activeVariantId
+          ? { ...v, vacancyContext: ctx, updatedAt: now }
+          : v
+      ),
+      updatedAt: now,
+    };
+    await saveProject(withCtx);
+    syncFromUpdatedProject(withCtx);
   }
 
   if (loading) {
@@ -272,6 +319,8 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   const activeVariant =
     project.variants.find((v) => v.id === project.activeVariantId) ??
     project.variants[0];
+  const activeHighlights =
+    activeVariant.vacancyContext?.matchResult?.highlights ?? [];
 
   return (
     <div className="flex min-h-screen flex-col bg-[var(--rf-desk)]">
@@ -337,44 +386,57 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             mobileView === "editor" ? "flex flex-1 lg:flex-none" : "hidden"
           }`}
         >
-          <div className="grid grid-cols-3 border-b border-[var(--rf-border)] bg-[var(--rf-surface)] px-2 pt-2">
+          <div className="grid grid-cols-4 border-b border-[var(--rf-border)] bg-[var(--rf-surface)] px-1.5 pt-2">
             <button
               type="button"
               onClick={() => setLeftTab("data")}
-              className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+              className={`flex items-center justify-center gap-1 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
                 leftTab === "data"
                   ? "border-[var(--rf-accent)] text-[var(--rf-accent)]"
                   : "border-transparent text-[var(--rf-muted)] hover:text-[var(--rf-ink)]"
               }`}
             >
-              <PencilSimpleLine size={15} />
+              <PencilSimpleLine size={14} />
               Данные
             </button>
             <button
               type="button"
               onClick={() => setLeftTab("design")}
               data-testid="tab-design"
-              className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+              className={`flex items-center justify-center gap-1 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
                 leftTab === "design"
                   ? "border-[var(--rf-accent)] text-[var(--rf-accent)]"
                   : "border-transparent text-[var(--rf-muted)] hover:text-[var(--rf-ink)]"
               }`}
             >
-              <Palette size={15} />
+              <Palette size={14} />
               Дизайн
             </button>
             <button
               type="button"
               onClick={() => setLeftTab("ai")}
               data-testid="tab-ai"
-              className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+              className={`flex items-center justify-center gap-1 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
                 leftTab === "ai"
                   ? "border-[var(--rf-accent)] text-[var(--rf-accent)]"
                   : "border-transparent text-[var(--rf-muted)] hover:text-[var(--rf-ink)]"
               }`}
             >
-              <Sparkle size={15} />
-              AI-редактор
+              <Sparkle size={14} />
+              AI
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab("vacancy")}
+              data-testid="tab-vacancy"
+              className={`flex items-center justify-center gap-1 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+                leftTab === "vacancy"
+                  ? "border-[var(--rf-accent)] text-[var(--rf-accent)]"
+                  : "border-transparent text-[var(--rf-muted)] hover:text-[var(--rf-ink)]"
+              }`}
+            >
+              <Briefcase size={14} />
+              Вакансия
             </button>
           </div>
 
@@ -393,7 +455,7 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
                   applyPresentState(history.present.data, nextDesign)
                 }
               />
-            ) : (
+            ) : leftTab === "ai" ? (
               <AiAssistantPanel
                 resumeData={history.present.data}
                 provider={provider}
@@ -401,6 +463,19 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
                 onTelemetry={setLastTelemetry}
                 onOpenDiff={setPendingDiffModal}
                 onSaveCoverLetter={handleSaveCoverLetter}
+              />
+            ) : (
+              <VacancyMatchPanel
+                key={activeVariant.id}
+                resumeData={history.present.data}
+                provider={provider}
+                vacancyContext={activeVariant.vacancyContext}
+                showHighlights={showHighlights}
+                onToggleHighlights={() => setShowHighlights((s) => !s)}
+                onUpdateVacancyContext={handleUpdateVacancyContext}
+                onSaveAsNewVariant={handleSaveAsNewVariant}
+                onTelemetry={setLastTelemetry}
+                onOpenAdaptDiff={setPendingDiffModal}
               />
             )}
           </div>
@@ -419,6 +494,9 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             onChangeData={(nextData) =>
               applyPresentState(nextData, history.present.design)
             }
+            highlights={activeHighlights}
+            showHighlights={showHighlights}
+            onToggleHighlights={() => setShowHighlights((s) => !s)}
           />
         </main>
       </div>

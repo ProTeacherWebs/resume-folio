@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Warning } from "@phosphor-icons/react";
+import { Highlighter, Warning } from "@phosphor-icons/react";
 import { A4_PX, type ResumeData, type ResumeDesign } from "@/types/resume";
 import type { ResumeHighlight } from "@/types/ai";
 import { paginateResume } from "@/lib/pagination/a4-paginator";
@@ -13,6 +13,7 @@ interface A4SheetStackProps {
   onChangeData?: (next: ResumeData) => void;
   highlights?: ResumeHighlight[];
   showHighlights?: boolean;
+  onToggleHighlights?: () => void;
 }
 
 type ZoomMode = "auto" | "0.75" | "1";
@@ -23,6 +24,7 @@ export function A4SheetStack({
   onChangeData,
   highlights,
   showHighlights = false,
+  onToggleHighlights,
 }: A4SheetStackProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [containerWidth, setContainerWidth] = useState(820);
@@ -71,27 +73,46 @@ export function A4SheetStack({
           </span>
         </div>
 
-        <div className="flex items-center gap-1">
-          {(
-            [
-              ["auto", "Авто"],
-              ["0.75", "75%"],
-              ["1", "100%"],
-            ] as const
-          ).map(([mode, label]) => (
+        <div className="flex items-center gap-2">
+          {highlights && highlights.length > 0 && onToggleHighlights ? (
             <button
-              key={mode}
               type="button"
-              onClick={() => setZoomMode(mode)}
-              className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
-                zoomMode === mode
-                  ? "bg-[var(--rf-ink)] text-white"
-                  : "bg-[var(--rf-desk)] text-[var(--rf-muted)] hover:text-[var(--rf-ink)]"
+              onClick={onToggleHighlights}
+              data-testid="toggle-a4-highlights"
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                showHighlights
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-800"
+                  : "border-[var(--rf-border-strong)] bg-[var(--rf-surface)] text-[var(--rf-muted)]"
               }`}
             >
-              {label}
+              <Highlighter size={13} weight="bold" />
+              Подсветка вакансии ({highlights.length}):{" "}
+              {showHighlights ? "Вкл" : "Выкл"}
             </button>
-          ))}
+          ) : null}
+
+          <div className="flex items-center gap-1">
+            {(
+              [
+                ["auto", "Авто"],
+                ["0.75", "75%"],
+                ["1", "100%"],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setZoomMode(mode)}
+                className={`rounded px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  zoomMode === mode
+                    ? "bg-[var(--rf-ink)] text-white"
+                    : "bg-[var(--rf-desk)] text-[var(--rf-muted)] hover:text-[var(--rf-ink)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
