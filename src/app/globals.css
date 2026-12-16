@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  --rf-desk: #f4f3ef;
+  --rf-surface: #ffffff;
+  --rf-subtle: #eae8e1;
+  --rf-ink: #18181b;
+  --rf-muted: #52525b;
+  --rf-border: #e4e2da;
+  --rf-accent: #1d4ed8;
+  --rf-accent-hover: #1e40af;
+}
+
+body {
+  background-color: var(--rf-desk);
+  color: var(--rf-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
