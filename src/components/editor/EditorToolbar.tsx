@@ -8,7 +8,9 @@ import {
   Globe,
   Printer,
 } from "@phosphor-icons/react";
+import type { AiProviderChoice, ProviderTelemetry } from "@/types/ai";
 import type { ResumeVariant } from "@/types/resume";
+import { ProviderSelector } from "@/components/layout/ProviderSelector";
 
 interface EditorToolbarProps {
   projectId: string;
@@ -17,6 +19,9 @@ interface EditorToolbarProps {
   canUndo: boolean;
   canRedo: boolean;
   saveStatus: "saved" | "saving";
+  provider: AiProviderChoice;
+  lastTelemetry?: ProviderTelemetry | null;
+  onChangeProvider: (next: AiProviderChoice) => void;
   onUndo: () => void;
   onRedo: () => void;
   onSelectVariant: (variantId: string) => void;
@@ -30,6 +35,9 @@ export function EditorToolbar({
   canUndo,
   canRedo,
   saveStatus,
+  provider,
+  lastTelemetry,
+  onChangeProvider,
   onUndo,
   onRedo,
   onSelectVariant,
@@ -37,6 +45,12 @@ export function EditorToolbar({
 }: EditorToolbarProps) {
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <ProviderSelector
+        value={provider}
+        onChange={onChangeProvider}
+        lastTelemetry={lastTelemetry}
+      />
+
       <div className="flex items-center rounded-lg border border-[var(--rf-border)] bg-[var(--rf-desk)] p-0.5">
         <button
           type="button"

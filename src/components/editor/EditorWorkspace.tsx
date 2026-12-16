@@ -2,8 +2,20 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Eye, Palette, PencilSimpleLine } from "@phosphor-icons/react";
+import {
+  ArrowLeft,
+  Eye,
+  Palette,
+  PencilSimpleLine,
+  Sparkle,
+} from "@phosphor-icons/react";
+import type {
+  AiDiffChange,
+  AiProviderChoice,
+  ProviderTelemetry,
+} from "@/types/ai";
 import type { ResumeData, ResumeDesign, ResumeProject } from "@/types/resume";
+import { applyAiDiffChanges } from "@/lib/ai/diff-applier";
 import {
   canRedo,
   canUndo,
@@ -17,14 +29,18 @@ import {
   createSnapshot,
   createVacancyVariant,
   deleteVacancyVariant,
+  getPreferredProvider,
   getProject,
   restoreSnapshot,
   saveProject,
   setActiveVariant,
+  setPreferredProvider,
 } from "@/lib/storage/client-db";
 import { TopNav } from "@/components/layout/TopNav";
 import { VersionHistoryDrawer } from "@/components/dashboard/VersionHistoryDrawer";
 import { A4SheetStack } from "@/components/a4/A4SheetStack";
+import { AiAssistantPanel } from "@/components/ai/AiAssistantPanel";
+import { AiDiffModal } from "@/components/ai/AiDiffModal";
 import { StepWizardForm } from "./StepWizardForm";
 import { DesignPanel } from "./DesignPanel";
 import { EditorToolbar } from "./EditorToolbar";
@@ -38,9 +54,20 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
   const [history, setHistory] = useState<HistoryStack | null>(null);
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving">("saved");
-  const [leftTab, setLeftTab] = useState<"data" | "design">("data");
+  const [leftTab, setLeftTab] = useState<"data" | "design" | "ai">("data");
   const [mobileView, setMobileView] = useState<"editor" | "preview">("editor");
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const [provider, setProvider] = useState<AiProviderChoice>("auto");
+  const [lastTelemetry, setLastTelemetry] = useState<ProviderTelemetry | null>(
+    null
+  );
+  const [pendingDiffModal, setPendingDiffModal] = useState<{
+    title: string;
+    summaryNote: string;
+    diffs: AiDiffChange[];
+    telemetry: ProviderTelemetry;
+  } | null>(null);
 
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const projectRef = useRef<ResumeProject | null>(null);
@@ -49,8 +76,12 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
     let cancelled = false;
     (async () => {
       try {
-        const found = await getProject(projectId);
+        const [found, savedProvider] = await Promise.all([
+          getProject(projectId),
+          getPreferredProvider(),
+        ]);
         if (cancelled) return;
+        setProvider(savedProvider);
         if (found) {
           const active =
             found.variants.find((v) => v.id === found.activeVariantId) ??
@@ -178,6 +209,33 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
     setHistory(createHistory({ data: active.data, design: active.design }));
   }
 
+  function handleSaveCoverLetter(text: string) {
+    const currentProj = projectRef.current;
+    if (!currentProj) return;
+    setSaveStatus("saving");
+    const now = new Date().toISOString();
+    const updatedProject: ResumeProject = {
+      ...currentProj,
+      variants: currentProj.variants.map((v) =>
+        v.id === currentProj.activeVariantId
+          ? { ...v, coverLetter: text, updatedAt: now }
+          : v
+      ),
+      updatedAt: now,
+    };
+    projectRef.current = updatedProject;
+    setProject(updatedProject);
+
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = setTimeout(() => {
+      void saveProject(updatedProject).then(() => {
+        setSaveStatus("saved");
+      });
+    }, 500);
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--rf-desk)]">
@@ -228,6 +286,12 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
             canUndo={canUndo(history)}
             canRedo={canRedo(history)}
             saveStatus={saveStatus}
+            provider={provider}
+            lastTelemetry={lastTelemetry}
+            onChangeProvider={(next) => {
+              setProvider(next);
+              void setPreferredProvider(next);
+            }}
             onUndo={handleUndo}
             onRedo={handleRedo}
             onSelectVariant={(variantId) => {
@@ -240,7 +304,6 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
         }
       />
 
-      {/* Мобильный и планшетный переключатель панели */}
       <div className="no-print grid grid-cols-2 border-b border-[var(--rf-border)] bg-[var(--rf-surface)] p-1.5 lg:hidden">
         <button
           type="button"
@@ -252,7 +315,7 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
           }`}
         >
           <PencilSimpleLine size={15} />
-          Редактор данных
+          Редактор
         </button>
         <button
           type="button"
@@ -269,13 +332,12 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
       </div>
 
       <div className="flex flex-1 flex-col lg:h-[calc(100vh-56px)] lg:flex-row lg:overflow-hidden">
-        {/* Левая панель формы и дизайна */}
         <aside
           className={`no-print flex-col border-r border-[var(--rf-border)] bg-[var(--rf-surface)] lg:flex lg:w-[460px] lg:shrink-0 xl:w-[500px] ${
             mobileView === "editor" ? "flex flex-1 lg:flex-none" : "hidden"
           }`}
         >
-          <div className="grid grid-cols-2 border-b border-[var(--rf-border)] bg-[var(--rf-surface)] px-2 pt-2">
+          <div className="grid grid-cols-3 border-b border-[var(--rf-border)] bg-[var(--rf-surface)] px-2 pt-2">
             <button
               type="button"
               onClick={() => setLeftTab("data")}
@@ -286,7 +348,7 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
               }`}
             >
               <PencilSimpleLine size={15} />
-              Данные и разделы
+              Данные
             </button>
             <button
               type="button"
@@ -299,7 +361,20 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
               }`}
             >
               <Palette size={15} />
-              Шаблон и дизайн
+              Дизайн
+            </button>
+            <button
+              type="button"
+              onClick={() => setLeftTab("ai")}
+              data-testid="tab-ai"
+              className={`flex items-center justify-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors ${
+                leftTab === "ai"
+                  ? "border-[var(--rf-accent)] text-[var(--rf-accent)]"
+                  : "border-transparent text-[var(--rf-muted)] hover:text-[var(--rf-ink)]"
+              }`}
+            >
+              <Sparkle size={15} />
+              AI-редактор
             </button>
           </div>
 
@@ -311,21 +386,31 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
                   applyPresentState(nextData, history.present.design)
                 }
               />
-            ) : (
+            ) : leftTab === "design" ? (
               <DesignPanel
                 design={history.present.design}
                 onChange={(nextDesign) =>
                   applyPresentState(history.present.data, nextDesign)
                 }
               />
+            ) : (
+              <AiAssistantPanel
+                resumeData={history.present.data}
+                provider={provider}
+                savedCoverLetter={activeVariant.coverLetter}
+                onTelemetry={setLastTelemetry}
+                onOpenDiff={setPendingDiffModal}
+                onSaveCoverLetter={handleSaveCoverLetter}
+              />
             )}
           </div>
         </aside>
 
-        {/* Правая область предпросмотра A4 */}
         <main
           className={`min-w-0 flex-1 overflow-hidden bg-[var(--rf-desk)] ${
-            mobileView === "preview" ? "flex flex-col" : "hidden lg:flex lg:flex-col"
+            mobileView === "preview"
+              ? "flex flex-col"
+              : "hidden lg:flex lg:flex-col"
           }`}
         >
           <A4SheetStack
@@ -337,6 +422,24 @@ export function EditorWorkspace({ projectId }: EditorWorkspaceProps) {
           />
         </main>
       </div>
+
+      {pendingDiffModal ? (
+        <AiDiffModal
+          title={pendingDiffModal.title}
+          summaryNote={pendingDiffModal.summaryNote}
+          diffs={pendingDiffModal.diffs}
+          telemetry={pendingDiffModal.telemetry}
+          onCancel={() => setPendingDiffModal(null)}
+          onApply={(selectedDiffs) => {
+            const nextData = applyAiDiffChanges(
+              history.present.data,
+              selectedDiffs
+            );
+            applyPresentState(nextData, history.present.design);
+            setPendingDiffModal(null);
+          }}
+        />
+      ) : null}
 
       {drawerOpen ? (
         <VersionHistoryDrawer

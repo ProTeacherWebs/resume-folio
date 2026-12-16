@@ -32,11 +32,11 @@
 ---
 
 ## Этап 4. Два LLM-провайдера (`Gemini Hydrogen` + `Groq 120B`), AI-ассистент и окно «До / После»
-- [ ] **4.1** Реализовать серверную AI-подсистему (`src/lib/ai/config.ts`, `src/lib/ai/providers.ts`): поддержка **Gemini Hydrogen** (`thinkingConfig: { thinkingLevel: "LOW" }`) и **Groq (`openai/gpt-oss-120b`)**, очистка `<think>` и извлечение JSON, автоматический двусторонний fallback при таймаутах, HTTP 429/5xx и ошибках JSON с честной телеметрией.
-- [ ] **4.2** Реализовать `GET /api/ai/status` и компонент `ProviderSelector.tsx` в шапке редактора (`Авто` / `Gemini Hydrogen` / `Groq 120B` + индикатор сработавшего fallback).
-- [ ] **4.3** Реализовать антигаллюцинационные промпты (`src/lib/ai/prompts.ts`) и `POST /api/ai/assist` для улучшения формулировок, исправления ошибок, смены тональности, перевода резюме и генерации сопроводительного письма.
-- [ ] **4.4** Реализовать UI-панель `AiAssistantPanel.tsx` и обязательное модальное окно сравнения **«До / После»** (`AiDiffModal.tsx`) с выборочным подтверждением правок и одношаговым `Undo`.
-- [ ] **4.5** Проверить `npm.cmd run lint`, `npx.cmd tsc --noEmit`, `npm.cmd run build` и зафиксировать этап в GitHub.
+- [x] **4.1** Реализовать серверную AI-подсистему (`src/lib/ai/config.ts`, `src/lib/ai/providers.ts`): поддержка **Gemini Hydrogen** (`thinkingConfig: { thinkingLevel: "LOW" }`) и **Groq (`openai/gpt-oss-120b`)**, очистка `<think>` и извлечение JSON, автоматический двусторонний fallback при таймаутах, HTTP 429/5xx и ошибках JSON с честной телеметрией.
+- [x] **4.2** Реализовать `GET /api/ai/status` и компонент `ProviderSelector.tsx` в шапке редактора (`Авто` / `Gemini Hydrogen` / `Groq 120B` + индикатор сработавшего fallback).
+- [x] **4.3** Реализовать антигаллюцинационные промпты (`src/lib/ai/prompts.ts`) и `POST /api/ai/assist` для улучшения формулировок, исправления ошибок, смены тональности, перевода резюме и генерации сопроводительного письма.
+- [x] **4.4** Реализовать UI-панель `AiAssistantPanel.tsx` и обязательное модальное окно сравнения **«До / После»** (`AiDiffModal.tsx`) с выборочным подтверждением правок и одношаговым `Undo`.
+- [x] **4.5** Проверить `npm.cmd run lint`, `npx.cmd tsc --noEmit`, `npm.cmd run build` и зафиксировать этап в GitHub.
 
 ---
 
